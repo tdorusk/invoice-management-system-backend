@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id                  Int       @id @default(autoincrement())
+  name                String?
+  email               String    @unique
+  password            String
+  role                UserRole  @default(USER)
+  phoneNumber         String?   @map("phone_number")
+  address             String?
+  city                String?
+  country             String?
+  companyName         String?   @map("company_name")
+  profilePicture      String?   @map("profile_picture")
+  isVerified          Boolean   @default(false) @map("is_verified")
+  verificationToken   String?   @unique @map("verification_token")
+  verificationExpiry  DateTime? @map("verification_expiry")
+  resetPasswordToken  String?   @unique @map("reset_password_token")
+  resetPasswordExpiry DateTime? @map("reset_password_expiry")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  invoices            Invoice[]
+  products            Product[]
+  clients             Client[]
+
+  @@map("users")
+}
+
+model Client {
+  id           Int       @id @default(autoincrement())
+  clientNumber String    @unique @map("client_number")
+  userId       Int       @map("user_id")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String
+  email        String    @unique
+  phoneNumber  String?   @map("phone_number")
+  address      String?
+  city         String?
+  country      String?
+  postalCode   String?   @map("postal_code")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  invoices     Invoice[]
+
+  @@map("clients")
+}
+
+model Invoice {
+  id            Int            @id @default(autoincrement())
+  invoiceNumber String         @unique @map("invoice_number")
+  userId        Int            @map("user_id")
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId      Int            @map("client_id")
+  client        Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  issueDate     DateTime       @default(now()) @map("issue_date")
+  dueDate       DateTime       @map("due_date")
+  subtotal      Decimal        @default(0) @db.Decimal(10, 2)
+  tax           Decimal        @default(0) @db.Decimal(10, 2)
+  discount      Decimal        @default(0) @db.Decimal(10, 2)
+  total         Decimal        @default(0) @db.Decimal(10, 2)
+  status        InvoiceStatus  @default(DRAFT)
+  paymentMethod PaymentMethod? @map("payment_method")
+  paymentStatus PaymentStatus  @default(PENDING) @map("payment_status")
+  paymentDate   DateTime?      @map("payment_date")
+  notes         String?
+  items         InvoiceItem[]
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id          Int      @id @default(autoincrement())
+  invoiceId   Int      @map("invoice_id")
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  productId   Int?     @map("product_id")
+  product     Product? @relation(fields: [productId], references: [id])
+  description String
+  quantity    Int
+  unitPrice   Decimal  @map("unit_price") @db.Decimal(10, 2)
+  amount      Decimal  @db.Decimal(10, 2)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("invoice_items")
+}
+
+model Product {
+  id           Int           @id @default(autoincrement())
+  name         String
+  description  String?
+  price        Decimal       @db.Decimal(10, 2)
+  unit         String?
+  sku          String?       @unique
+  category     String?
+  quantity     Int           @default(0)
+  isActive     Boolean       @default(true) @map("is_active")
+  userId       Int           @map("user_id")
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  invoiceItems InvoiceItem[]
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  @@map("products")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum InvoiceStatus {
+  DRAFT
+  PENDING
+  SENT
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  PAYMENT_GATEWAY
+}
